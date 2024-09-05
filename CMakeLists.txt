@@ -18,14 +18,28 @@ FetchContent_Declare(googletest
   GIT_TAG v1.14.0)
 FetchContent_MakeAvailable(googletest)
 
+# Everything except main() is a library, so the tests can call it directly.
+add_library(shell_core STATIC
+  src/executor.cpp
+  src/line_reader.cpp
+  src/util.cpp)
+target_include_directories(shell_core PUBLIC include)
+
 add_executable(minish src/main.cpp)
+target_link_libraries(minish PRIVATE shell_core)
 
 enable_testing()
 include(GoogleTest)
 
-add_executable(tests tests/main_test.cpp)
-target_link_libraries(tests PRIVATE GTest::gtest_main)
-gtest_discover_tests(tests)
+add_executable(tests
+  tests/executor_test.cpp
+  tests/line_reader_test.cpp)
+target_link_libraries(tests PRIVATE shell_core GTest::gtest_main)
+gtest_discover_tests(tests PROPERTIES TIMEOUT 30)
 
-add_test(NAME minish_starts COMMAND minish)
-set_tests_properties(minish_starts PROPERTIES TIMEOUT 10)
+# End-to-end tests drive the finished program from outside.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME shell_test
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/shell_test.py
+          $<TARGET_FILE:minish>)
+set_tests_properties(shell_test PROPERTIES TIMEOUT 60)
