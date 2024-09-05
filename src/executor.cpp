@@ -39,7 +39,11 @@ int wait_for(pid_t pid) {
 
 }  // namespace
 
-int run_command(const std::vector<std::string>& args) {
+int run_command(const std::vector<std::string>& args, ShellState& state) {
+  // Built-ins run in the shell itself: a child that calls chdir changes only its
+  // own folder, and a child that exits leaves the shell running.
+  if (is_builtin(args[0])) return run_builtin(args, STDOUT_FILENO, state);
+
   const pid_t pid = fork();
   if (pid < 0) {
     report_error("fork");

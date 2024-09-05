@@ -12,6 +12,11 @@ void report_error(const std::string& what) {
   std::perror(message.c_str());
 }
 
+void print_error(const std::string& message) {
+  // If standard error itself is broken there is nowhere left to report it.
+  write_all(STDERR_FILENO, "minish: " + message + "\n");
+}
+
 bool write_all(int fd, std::string_view text) {
   while (!text.empty()) {
     const ssize_t written = write(fd, text.data(), text.size());

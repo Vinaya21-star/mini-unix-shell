@@ -20,6 +20,7 @@ FetchContent_MakeAvailable(googletest)
 
 # Everything except main() is a library, so the tests can call it directly.
 add_library(shell_core STATIC
+  src/builtins.cpp
   src/executor.cpp
   src/line_reader.cpp
   src/util.cpp)
@@ -32,6 +33,7 @@ enable_testing()
 include(GoogleTest)
 
 add_executable(tests
+  tests/builtins_test.cpp
   tests/executor_test.cpp
   tests/line_reader_test.cpp)
 target_link_libraries(tests PRIVATE shell_core GTest::gtest_main)

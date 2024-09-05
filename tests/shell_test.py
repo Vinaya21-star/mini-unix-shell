@@ -3,6 +3,7 @@
 Usage: python3 shell_test.py <path to minish>
 """
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -46,6 +47,27 @@ class RunningCommands(ShellTest):
     def test_command_can_read_the_shell_input(self):
         result = self.run_shell("cat\nthis goes to cat\n")
         self.assertEqual(result.stdout, "this goes to cat\n")
+
+
+class BuiltIns(ShellTest):
+    def test_cd_changes_the_shell_and_its_children(self):
+        result = self.run_shell("cd /usr\npwd\n/usr/bin/pwd\nprintenv PWD\n")
+        self.assertEqual(result.stdout, "/usr\n/usr\n/usr\n")
+
+    def test_cd_without_argument_goes_home(self):
+        result = self.run_shell("cd\npwd\n", env={**os.environ, "HOME": "/usr"})
+        self.assertEqual(result.stdout, "/usr\n")
+
+    def test_exit_stops_reading(self):
+        result = self.run_shell("exit 7\necho never\n")
+        self.assertEqual((result.stdout, result.returncode), ("", 7))
+
+    def test_plain_exit_returns_last_status(self):
+        self.assertEqual(self.run_shell("false\nexit\n").returncode, 1)
+
+    def test_end_of_input_returns_last_status(self):
+        self.assertEqual(self.run_shell("no-such-command\n").returncode, 127)
+        self.assertEqual(self.run_shell("false\ntrue\n").returncode, 0)
 
 
 if __name__ == "__main__":
