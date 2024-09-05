@@ -23,6 +23,7 @@ add_library(shell_core STATIC
   src/builtins.cpp
   src/executor.cpp
   src/line_reader.cpp
+  src/tokenizer.cpp
   src/util.cpp)
 target_include_directories(shell_core PUBLIC include)
 
@@ -35,7 +36,8 @@ include(GoogleTest)
 add_executable(tests
   tests/builtins_test.cpp
   tests/executor_test.cpp
-  tests/line_reader_test.cpp)
+  tests/line_reader_test.cpp
+  tests/tokenizer_test.cpp)
 target_link_libraries(tests PRIVATE shell_core GTest::gtest_main)
 gtest_discover_tests(tests PROPERTIES TIMEOUT 30)
 
