@@ -48,6 +48,22 @@ class RunningCommands(ShellTest):
         result = self.run_shell("cat\nthis goes to cat\n")
         self.assertEqual(result.stdout, "this goes to cat\n")
 
+    def test_quotes_group_words_and_keep_empty_ones(self):
+        result = self.run_shell("printf '[%s]' \"a  b\" '' '|'\n")
+        self.assertEqual(result.stdout, "[a  b][][|]")
+
+
+class SyntaxErrors(ShellTest):
+    def test_message_status_and_the_shell_goes_on(self):
+        for line in ["| ls", "ls |", "ls >", "echo 'abc", 'echo "abc']:
+            with self.subTest(line=line):
+                result = self.run_shell(line + "\n")
+                self.assertEqual((result.stdout, result.returncode), ("", 2))
+                self.assertIn("minish: syntax error:", result.stderr)
+
+                result = self.run_shell(line + "\necho alive\n")
+                self.assertEqual(result.stdout, "alive\n")
+
 
 class BuiltIns(ShellTest):
     def test_cd_changes_the_shell_and_its_children(self):

@@ -4,6 +4,8 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <string>
+#include <vector>
 
 #include "util.hpp"
 
@@ -39,7 +41,17 @@ int wait_for(pid_t pid) {
 
 }  // namespace
 
-int run_command(const std::vector<std::string>& args, ShellState& state) {
+int run(const Pipeline& pipeline, ShellState& state) {
+  if (pipeline.commands.empty()) return state.last_status;
+
+  const Command& command = pipeline.commands[0];
+  if (pipeline.commands.size() > 1 || command.input_file ||
+      command.output_file) {
+    print_error("pipes and redirection are not supported yet");
+    return 1;
+  }
+  const std::vector<std::string>& args = command.args;
+
   // Built-ins run in the shell itself: a child that calls chdir changes only its
   // own folder, and a child that exits leaves the shell running.
   if (is_builtin(args[0])) return run_builtin(args, STDOUT_FILENO, state);

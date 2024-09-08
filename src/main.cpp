@@ -1,26 +1,14 @@
 #include <unistd.h>
 
 #include <optional>
-#include <sstream>
 #include <string>
-#include <vector>
 
 #include "builtins.hpp"
 #include "executor.hpp"
 #include "line_reader.hpp"
+#include "parser.hpp"
+#include "tokenizer.hpp"
 #include "util.hpp"
-
-namespace {
-
-std::vector<std::string> split_on_spaces(const std::string& line) {
-  std::istringstream stream(line);
-  std::vector<std::string> words;
-  std::string word;
-  while (stream >> word) words.push_back(word);
-  return words;
-}
-
-}  // namespace
 
 int main() {
   // No prompt when input comes from a file or pipe, so scripts get clean output.
@@ -39,8 +27,12 @@ int main() {
       break;
     }
 
-    const std::vector<std::string> args = split_on_spaces(*line);
-    if (!args.empty()) state.last_status = run_command(args, state);
+    try {
+      state.last_status = run(parse(tokenize(*line)), state);
+    } catch (const SyntaxError& error) {
+      print_error(std::string("syntax error: ") + error.what());
+      state.last_status = 2;  // the status sh uses for this
+    }
   }
   return state.last_status;
 }
