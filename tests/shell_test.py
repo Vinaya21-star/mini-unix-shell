@@ -65,6 +65,62 @@ class SyntaxErrors(ShellTest):
                 self.assertEqual(result.stdout, "alive\n")
 
 
+class Redirection(ShellTest):
+    def path(self, name):
+        return os.path.join(self.folder, name)
+
+    def read(self, name):
+        with open(self.path(name)) as file:
+            return file.read()
+
+    def test_output_replaces_and_append_adds(self):
+        self.run_shell("echo old > f\necho new > f\necho more >> f\n")
+        self.assertEqual(self.read("f"), "new\nmore\n")
+
+    def test_append_creates_the_file(self):
+        self.run_shell("echo first >> f\n")
+        self.assertEqual(self.read("f"), "first\n")
+
+    def test_input(self):
+        result = self.run_shell("echo text > f\ncat < f\n")
+        self.assertEqual(result.stdout, "text\n")
+
+    def test_input_and_output_together(self):
+        self.run_shell("printf 'b\\na\\n' > f\nsort < f > g\n")
+        self.assertEqual(self.read("g"), "a\nb\n")
+
+    def test_missing_input_stops_the_command(self):
+        result = self.run_shell("echo no < missing\n")
+        self.assertEqual((result.stdout, result.returncode), ("", 1))
+        self.assertIn("minish: missing: No such file", result.stderr)
+
+    def test_failed_output_stops_the_command(self):
+        result = self.run_shell("touch ran > /no/such/folder/f\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse(os.path.exists(self.path("ran")))
+
+    def test_bare_redirection_empties_the_file(self):
+        result = self.run_shell("echo x > f\n> f\n")
+        self.assertEqual((self.read("f"), result.returncode), ("", 0))
+
+    def test_built_in_output_does_not_redirect_the_shell(self):
+        result = self.run_shell("cd /usr\npwd > " + self.path("f") + "\npwd\n")
+        self.assertEqual((self.read("f"), result.stdout), ("/usr\n", "/usr\n"))
+
+    def test_built_in_does_not_run_if_redirection_fails(self):
+        result = self.run_shell("cd /usr < missing\nexit 5 < missing\npwd\n")
+        self.assertEqual(result.stdout, os.path.realpath(self.folder) + "\n")
+
+    def test_built_in_with_redirection_still_changes_the_shell(self):
+        result = self.run_shell("cd /usr > f\npwd\nexit 5 > /dev/null\n")
+        self.assertEqual((result.stdout, result.returncode), ("/usr\n", 5))
+
+    def test_programs_inherit_no_extra_descriptors(self):
+        # ls itself opens the folder it lists, as descriptor 3.
+        result = self.run_shell("ls /proc/self/fd < /dev/null > f\ncat f\n")
+        self.assertEqual(result.stdout.split(), ["0", "1", "2", "3"])
+
+
 class BuiltIns(ShellTest):
     def test_cd_changes_the_shell_and_its_children(self):
         result = self.run_shell("cd /usr\npwd\n/usr/bin/pwd\nprintenv PWD\n")
