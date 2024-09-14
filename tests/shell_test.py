@@ -121,6 +121,42 @@ class Redirection(ShellTest):
         self.assertEqual(result.stdout.split(), ["0", "1", "2", "3"])
 
 
+class Pipes(ShellTest):
+    def test_two_and_four_commands(self):
+        result = self.run_shell("printf 'b\\na\\n' | sort\n"
+                                "printf 'x\\ny\\nx\\n' | grep x | sort | uniq -c\n")
+        self.assertEqual(result.stdout.split(), ["a", "b", "2", "x"])
+
+    def test_fifty_commands(self):
+        result = self.run_shell("echo through" + " | cat" * 49 + "\n")
+        self.assertEqual(result.stdout, "through\n")
+
+    def test_ends_when_the_reader_stops_early(self):
+        result = self.run_shell("yes | head -n 1\necho next\n")
+        self.assertEqual(result.stdout, "y\nnext\n")
+
+    def test_files_take_the_place_of_pipes(self):
+        result = self.run_shell("echo file > f\n"
+                                "echo a | cat < f\n"
+                                "echo b > g | wc -c\n"
+                                "cat g\n")
+        self.assertEqual(result.stdout.split(), ["file", "0", "b"])
+
+    def test_programs_inherit_no_pipe_ends(self):
+        result = self.run_shell("true | ls /proc/self/fd | cat | cat\n")
+        self.assertEqual(result.stdout.split(), ["0", "1", "2", "3"])
+
+    def test_built_ins_run_in_a_child(self):
+        result = self.run_shell("cd /usr\n"
+                                "pwd | cat\n"
+                                "cd / | cat\n"
+                                "true | cd /\n"
+                                "pwd\n"
+                                "exit 3 | cat\n"
+                                "true | exit 4\n")
+        self.assertEqual((result.stdout, result.returncode), ("/usr\n/usr\n", 4))
+
+
 class BuiltIns(ShellTest):
     def test_cd_changes_the_shell_and_its_children(self):
         result = self.run_shell("cd /usr\npwd\n/usr/bin/pwd\nprintenv PWD\n")

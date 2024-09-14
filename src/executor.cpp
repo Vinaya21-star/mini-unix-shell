@@ -13,6 +13,23 @@
 
 namespace {
 
+struct Pipe {
+  UniqueFd read_end;
+  UniqueFd write_end;
+};
+
+bool create_pipes(std::size_t count, std::vector<Pipe>& pipes) {
+  for (std::size_t i = 0; i < count; ++i) {
+    int fds[2];
+    if (pipe(fds) < 0) {
+      report_error("pipe");
+      return false;
+    }
+    pipes.push_back({UniqueFd(fds[0]), UniqueFd(fds[1])});
+  }
+  return true;
+}
+
 // The files named by a command's < > >>. Not open where none was given.
 struct RedirectedFiles {
   UniqueFd input;
@@ -84,9 +101,28 @@ void replace_fd_or_exit(int fd, int target) {
   _exit(exec_errno == ENOENT ? 127 : 126);
 }
 
-// The whole life of a child after fork. noexcept because an exception escaping
+// The whole life of the child for command number `index`, after fork. pipes[i]
+// goes from command i to command i + 1. noexcept because an exception escaping
 // from here would unwind into the shell's main loop and leave a second shell.
-[[noreturn]] void run_child(const Command& command) noexcept {
+[[noreturn]] void run_child(const Pipeline& pipeline, std::size_t index,
+                            std::vector<Pipe>& pipes,
+                            ShellState& state) noexcept {
+  if (index > 0) {
+    replace_fd_or_exit(pipes[index - 1].read_end.get(), STDIN_FILENO);
+  }
+  if (index < pipes.size()) {
+    replace_fd_or_exit(pipes[index].write_end.get(), STDOUT_FILENO);
+  }
+  // Close every pipe end, including those of other commands. A write end left
+  // open anywhere means the reader never sees the end of the data.
+  pipes.clear();
+
+  // In a pipeline the built-ins run in a child, as in sh, so `cd / | cat` and
+  // `exit | cat` have no effect on the shell.
+  const Command& command = pipeline.commands[index];
+  if (needs_no_program(command)) _exit(run_without_program(command, state));
+
+  // After the pipes, so that a file named by the command takes their place.
   RedirectedFiles files;
   if (!open_redirections(command, files)) _exit(1);
   if (files.input.is_open()) {
@@ -117,21 +153,34 @@ int wait_for(pid_t pid) {
 
 int run(const Pipeline& pipeline, ShellState& state) {
   if (pipeline.commands.empty()) return state.last_status;
-  if (pipeline.commands.size() > 1) {
-    print_error("pipes are not supported yet");
-    return 1;
+
+  // On their own, these run in the shell itself: a child that calls chdir changes
+  // only its own folder, and a child that exits leaves the shell running.
+  const std::size_t count = pipeline.commands.size();
+  if (count == 1 && needs_no_program(pipeline.commands[0])) {
+    return run_without_program(pipeline.commands[0], state);
   }
 
-  // These run in the shell itself: a child that calls chdir changes only its own
-  // folder, and a child that exits leaves the shell running.
-  const Command& command = pipeline.commands[0];
-  if (needs_no_program(command)) return run_without_program(command, state);
+  std::vector<Pipe> pipes;
+  if (!create_pipes(count - 1, pipes)) return 1;
 
-  const pid_t pid = fork();
-  if (pid < 0) {
-    report_error("fork");
-    return 1;
+  std::vector<pid_t> children;
+  bool all_started = true;
+  for (std::size_t i = 0; i < count; ++i) {
+    const pid_t pid = fork();
+    if (pid < 0) {
+      report_error("fork");
+      all_started = false;
+      break;
+    }
+    if (pid == 0) run_child(pipeline, i, pipes, state);
+    children.push_back(pid);
   }
-  if (pid == 0) run_child(command);
-  return wait_for(pid);
+
+  // Close the shell's copies before waiting, or the readers would never finish.
+  pipes.clear();
+
+  int status = 0;
+  for (const pid_t pid : children) status = wait_for(pid);
+  return all_started ? status : 1;  // the status of the last command
 }
