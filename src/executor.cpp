@@ -1,6 +1,7 @@
 #include "executor.hpp"
 
 #include <fcntl.h>
+#include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -179,6 +180,14 @@ int run(const Pipeline& pipeline, ShellState& state) {
 
   // Close the shell's copies before waiting, or the readers would never finish.
   pipes.clear();
+
+  // A pipeline with a missing part can't give a right answer, and something like
+  // `sleep 1000` would keep the wait below from returning.
+  if (!all_started) {
+    for (const pid_t pid : children) {
+      if (kill(pid, SIGTERM) < 0) report_error("kill");
+    }
+  }
 
   int status = 0;
   for (const pid_t pid : children) status = wait_for(pid);

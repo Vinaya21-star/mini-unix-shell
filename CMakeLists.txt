@@ -37,10 +37,13 @@ include(GoogleTest)
 add_executable(tests
   tests/builtins_test.cpp
   tests/executor_test.cpp
+  tests/failure_test.cpp
   tests/line_reader_test.cpp
   tests/parser_test.cpp
   tests/tokenizer_test.cpp)
 target_link_libraries(tests PRIVATE shell_core GTest::gtest_main)
+# Sends fork() calls to __wrap_fork in failure_test.cpp, which can make one fail.
+target_link_options(tests PRIVATE -Wl,--wrap=fork)
 gtest_discover_tests(tests PROPERTIES TIMEOUT 30)
 
 # End-to-end tests drive the finished program from outside.
