@@ -52,4 +52,8 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME shell_test
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/shell_test.py
           $<TARGET_FILE:minish>)
-set_tests_properties(shell_test PROPERTIES TIMEOUT 60)
+add_test(NAME terminal_test
+  COMMAND Python3::Interpreter
+          ${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_test.py
+          $<TARGET_FILE:minish>)
+set_tests_properties(shell_test terminal_test PROPERTIES TIMEOUT 60)

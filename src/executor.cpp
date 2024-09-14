@@ -113,6 +113,10 @@ void set_signal_or_exit(int signal_number, void (*handler)(int)) {
 [[noreturn]] void run_child(const Pipeline& pipeline, std::size_t index,
                             std::vector<Pipe>& pipes,
                             ShellState& state) noexcept {
+  // The shell ignores Ctrl-C, and execvp keeps ignored signals ignored. Without
+  // this, Ctrl-C would not stop the program either.
+  set_signal_or_exit(SIGINT, SIG_DFL);
+
   // `yes | head -n 1` ends because writing to a pipe without a reader kills
   // `yes`. execvp keeps ignored signals ignored, so if minish was started with
   // SIGPIPE ignored (Python does that), programs would get a write error instead.
