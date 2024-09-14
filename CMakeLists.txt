@@ -24,6 +24,7 @@ add_library(shell_core STATIC
   src/executor.cpp
   src/line_reader.cpp
   src/parser.cpp
+  src/signals.cpp
   src/tokenizer.cpp
   src/util.cpp)
 target_include_directories(shell_core PUBLIC include)

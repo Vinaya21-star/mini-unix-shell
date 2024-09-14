@@ -135,6 +135,11 @@ class Pipes(ShellTest):
         result = self.run_shell("yes | head -n 1\necho next\n")
         self.assertEqual(result.stdout, "y\nnext\n")
 
+    def test_sigpipe_works_even_if_the_parent_ignored_it(self):
+        # Python ignores SIGPIPE, and restore_signals=False passes that on.
+        result = self.run_shell("yes | head -n 1\n", restore_signals=False)
+        self.assertEqual((result.stdout, result.stderr), ("y\n", ""))
+
     def test_files_take_the_place_of_pipes(self):
         result = self.run_shell("echo file > f\n"
                                 "echo a | cat < f\n"

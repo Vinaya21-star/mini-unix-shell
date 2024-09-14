@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "signals.hpp"
 #include "unique_fd.hpp"
 #include "util.hpp"
 
@@ -85,6 +86,10 @@ void replace_fd_or_exit(int fd, int target) {
   }
 }
 
+void set_signal_or_exit(int signal_number, void (*handler)(int)) {
+  if (!set_signal(signal_number, handler)) _exit(1);
+}
+
 // Replaces this process with the program. If that fails the child must end here:
 // returning would leave two shells reading the same input. _exit rather than
 // exit, so the parent's atexit handlers don't run a second time in the child.
@@ -108,6 +113,11 @@ void replace_fd_or_exit(int fd, int target) {
 [[noreturn]] void run_child(const Pipeline& pipeline, std::size_t index,
                             std::vector<Pipe>& pipes,
                             ShellState& state) noexcept {
+  // `yes | head -n 1` ends because writing to a pipe without a reader kills
+  // `yes`. execvp keeps ignored signals ignored, so if minish was started with
+  // SIGPIPE ignored (Python does that), programs would get a write error instead.
+  set_signal_or_exit(SIGPIPE, SIG_DFL);
+
   if (index > 0) {
     replace_fd_or_exit(pipes[index - 1].read_end.get(), STDIN_FILENO);
   }
