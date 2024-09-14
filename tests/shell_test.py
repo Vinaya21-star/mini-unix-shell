@@ -4,6 +4,7 @@ Usage: python3 shell_test.py <path to minish>
 """
 
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -181,6 +182,17 @@ class BuiltIns(ShellTest):
     def test_end_of_input_returns_last_status(self):
         self.assertEqual(self.run_shell("no-such-command\n").returncode, 127)
         self.assertEqual(self.run_shell("false\ntrue\n").returncode, 0)
+
+
+class OddParents(ShellTest):
+    """Settings that a new program inherits from the one that started it."""
+
+    def test_ignored_sigchld(self):
+        def ignore_sigchld():
+            signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+
+        result = self.run_shell("sh -c 'exit 6'\n", preexec_fn=ignore_sigchld)
+        self.assertEqual((result.stderr, result.returncode), ("", 6))
 
 
 if __name__ == "__main__":

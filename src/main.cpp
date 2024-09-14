@@ -21,6 +21,10 @@ int main() {
   // it back on.
   if (!set_signal(SIGINT, SIG_IGN)) return 1;
 
+  // If the parent process ignored SIGCHLD, this shell would inherit that, and the
+  // kernel would discard exit statuses before waitpid could read them.
+  if (!set_signal(SIGCHLD, SIG_DFL)) return 1;
+
   ShellState state;
 
   while (!state.exit_requested) {
