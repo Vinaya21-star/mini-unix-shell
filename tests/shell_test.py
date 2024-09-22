@@ -49,6 +49,11 @@ class RunningCommands(ShellTest):
         result = self.run_shell("cat\nthis goes to cat\n")
         self.assertEqual(result.stdout, "this goes to cat\n")
 
+    def test_death_by_signal_is_reported(self):
+        result = self.run_shell("sh -c 'kill -SEGV $$'\n")
+        self.assertEqual(result.returncode, 128 + signal.SIGSEGV)
+        self.assertIn("minish: Segmentation fault", result.stderr)
+
     def test_quotes_group_words_and_keep_empty_ones(self):
         result = self.run_shell("printf '[%s]' \"a  b\" '' '|'\n")
         self.assertEqual(result.stdout, "[a  b][][|]")

@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -160,7 +161,15 @@ int wait_for(pid_t pid) {
     report_error("waitpid");
     return 1;
   }
-  if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
+  if (WIFSIGNALED(status)) {
+    const int signal_number = WTERMSIG(status);
+    // Say so, or a crash would look like a program with nothing to print. Ctrl-C
+    // and a reader that stopped early are normal ways to end.
+    if (signal_number != SIGINT && signal_number != SIGPIPE) {
+      print_error(strsignal(signal_number));
+    }
+    return 128 + signal_number;
+  }
   return WEXITSTATUS(status);
 }
 
