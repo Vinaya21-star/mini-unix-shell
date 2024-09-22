@@ -62,3 +62,7 @@ add_test(NAME compare_with_sh
           $<TARGET_FILE:minish>)
 set_tests_properties(shell_test terminal_test compare_with_sh
   PROPERTIES TIMEOUT 60)
+add_test(NAME leak_test
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/leak_test.py
+          $<TARGET_FILE:minish>)
+set_tests_properties(leak_test PROPERTIES TIMEOUT 120)
