@@ -194,6 +194,18 @@ class OddParents(ShellTest):
         result = self.run_shell("sh -c 'exit 6'\n", preexec_fn=ignore_sigchld)
         self.assertEqual((result.stderr, result.returncode), ("", 6))
 
+    def test_closed_standard_output(self):
+        # The pipe must not get number 1: echo would close its own output.
+        result = self.run_shell("echo text | cat > f\npwd | cat\n",
+                                preexec_fn=lambda: os.close(1))
+        self.assertEqual((result.stderr, result.returncode), ("", 0))
+        with open(os.path.join(self.folder, "f")) as file:
+            self.assertEqual(file.read(), "text\n")
+
+    def test_closed_standard_input(self):
+        result = self.run_shell("", preexec_fn=lambda: os.close(0))
+        self.assertEqual((result.stderr, result.returncode), ("", 0))
+
 
 if __name__ == "__main__":
     MINISH = sys.argv.pop(1)
