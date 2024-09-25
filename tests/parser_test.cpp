@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <random>
+
 namespace {
 
 using Args = std::vector<std::string>;
@@ -70,5 +72,28 @@ INSTANTIATE_TEST_SUITE_P(BadLines, ParserRejects,
                                          "ls > | wc", "ls > > out", "ls << in",
                                          "ls > a > b", "ls > a >> b",
                                          "cat < a < b"));
+
+TEST(Parser, RandomLinesParseOrGiveSyntaxError) {
+  std::mt19937 random(5);  // fixed seed, so a failure can be repeated
+  const std::string alphabet = "ab |<>'\"\t\\\xFF";
+  int parsed = 0;
+  int rejected = 0;
+  for (int i = 0; i < 20'000; ++i) {
+    std::string line(random() % 12, ' ');
+    for (char& c : line) c = alphabet[random() % alphabet.size()];
+    try {
+      for (const Command& command : parse_line(line).commands) {
+        EXPECT_TRUE(!command.args.empty() || command.input_file ||
+                    command.output_file)
+            << line;
+      }
+      ++parsed;
+    } catch (const SyntaxError&) {
+      ++rejected;
+    }
+  }
+  EXPECT_GT(parsed, 1000);
+  EXPECT_GT(rejected, 1000);
+}
 
 }  // namespace
