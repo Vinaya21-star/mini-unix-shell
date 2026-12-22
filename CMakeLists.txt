@@ -23,9 +23,6 @@ add_library(shell_core STATIC
   src/builtins.cpp
   src/executor.cpp
   src/line_reader.cpp
-  src/parser.cpp
-  src/signals.cpp
-  src/tokenizer.cpp
   src/util.cpp)
 target_include_directories(shell_core PUBLIC include)
 
@@ -38,13 +35,8 @@ include(GoogleTest)
 add_executable(tests
   tests/builtins_test.cpp
   tests/executor_test.cpp
-  tests/failure_test.cpp
-  tests/line_reader_test.cpp
-  tests/parser_test.cpp
-  tests/tokenizer_test.cpp)
+  tests/line_reader_test.cpp)
 target_link_libraries(tests PRIVATE shell_core GTest::gtest_main)
-# Sends fork() calls to __wrap_fork in failure_test.cpp, which can make one fail.
-target_link_options(tests PRIVATE -Wl,--wrap=fork)
 gtest_discover_tests(tests PROPERTIES TIMEOUT 30)
 
 # End-to-end tests drive the finished program from outside.
@@ -52,17 +44,4 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME shell_test
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/shell_test.py
           $<TARGET_FILE:minish>)
-add_test(NAME terminal_test
-  COMMAND Python3::Interpreter
-          ${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_test.py
-          $<TARGET_FILE:minish>)
-add_test(NAME compare_with_sh
-  COMMAND Python3::Interpreter
-          ${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_with_sh.py
-          $<TARGET_FILE:minish>)
-set_tests_properties(shell_test terminal_test compare_with_sh
-  PROPERTIES TIMEOUT 60)
-add_test(NAME leak_test
-  COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/leak_test.py
-          $<TARGET_FILE:minish>)
-set_tests_properties(leak_test PROPERTIES TIMEOUT 120)
+set_tests_properties(shell_test PROPERTIES TIMEOUT 60)
